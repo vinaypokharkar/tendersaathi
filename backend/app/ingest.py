@@ -41,14 +41,27 @@ def ensure_owner():
 
 def _upsert(c, cid, t, refresh_deadline=False):
     cat = categories.tender_category(f"{t['title']} {t.get('snippet', '')}")
-    sql = """INSERT INTO tenders(company_id,title,link,snippet,source,kind,org,category,deadline,
+        sql = """INSERT INTO tenders(company_id,title,link,snippet,source,kind,org,category,deadline,
                                  ext_id,quantity,value_cr)
-             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
-             ON CONFLICT(company_id, link) DO """ + \
-          ("UPDATE SET deadline=excluded.deadline" if refresh_deadline else "NOTHING")
-    cur = c.execute(sql, (cid, t["title"], t["link"], t.get("snippet", ""), t["source"], t["kind"],
-                          t.get("org", ""), cat, t.get("deadline", ""), t.get("ext_id"),
-                          t.get("quantity"), t.get("value_cr")))
+             VALUES(:cid,:title,:link,:snippet,:source,:kind,:org,:category,:deadline,
+                    :ext_id,:quantity,:value_cr)
+             ON CONFLICT(company_id, link) DO UPDATE SET deadline=CASE WHEN :refresh_deadline THEN excluded.deadline ELSE deadline END"""
+    params = {
+        "cid": cid,
+        "title": t["title"],
+        "link": t["link"],
+        "snippet": t.get("snippet", ""),
+        "source": t["source"],
+        "kind": t["kind"],
+        "org": t.get("org", ""),
+        "category": cat,
+        "deadline": t.get("deadline", ""),
+        "ext_id": t.get("ext_id"),
+        "quantity": t.get("quantity"),
+        "value_cr": t.get("value_cr"),
+        "refresh_deadline": refresh_deadline,
+    }
+    cur = c.execute(sql, params)
     return cur.rowcount
 
 
